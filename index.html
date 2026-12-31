@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mogan evi VR</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}
+body{margin:0;background:#1b1d1f;color:#f1efe9;font:15px/1.4 Inter,system-ui,sans-serif;overflow:hidden}
+#ui{position:fixed;left:12px;top:12px;right:12px;display:flex;flex-wrap:wrap;gap:8px;z-index:2;align-items:center}
+#ui h1{font-size:18px;margin:0 8px 0 0;font-weight:600}
+button{font:inherit;background:#f1efe9;color:#1b1d1f;border:0;border-radius:8px;padding:10px 14px;min-height:44px;cursor:pointer}
+button.on{background:#c4a266}
+#load{position:fixed;inset:0;display:grid;place-items:center;z-index:3;background:#1b1d1f}
+#bar{width:min(320px,70vw);height:6px;background:#333;border-radius:3px;overflow:hidden;margin-top:12px}#bar i{display:block;height:100%;width:0;background:#c4a266}
+#help{position:fixed;left:12px;bottom:12px;font-size:13px;opacity:.85;z-index:2;max-width:560px}
+#pad{position:fixed;right:14px;bottom:14px;display:none;grid-template-columns:repeat(3,56px);gap:6px;z-index:2}
+#pad button{padding:0;font-size:20px}
+@media (pointer:coarse){#pad{display:grid}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<div id="load"><div><div id="lt">Model yükleniyor…</div><div id="bar"><i></i></div></div></div>
+<div id="ui"><h1>Mogan evi</h1><span id="pts"></span><span id="vr"></span></div>
+<div id="help">Sürükle: etrafa bak · W A S D / oklar: yürü · Shift: hızlı · Q / E: aşağı / yukarı · VR'da sol çubuk yürür, sağ çubuk döner, A/X sonraki noktaya geçer</div>
+<div id="pad"><span></span><button data-k="f">▲</button><span></span><button data-k="l">◀</button><button data-k="b">▼</button><button data-k="r">▶</button><button data-k="d">↓</button><span></span><button data-k="u">↑</button></div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {VRButton} from 'three/addons/webxr/VRButton.js';
+// baslangic_noktalari.json'dan
+const PTS=[{"n": "Köprü başı", "p": [33.54, 9.0, 15.05], "h": 1.6, "d": [-0.9267, 0, -0.3757]}, {"n": "+6 avlu", "p": [7.0, 6.0, 2.5], "h": 1.6, "d": [-0.35, 0, -0.9367]}, {"n": "Salon (+9)", "p": [-0.7, 9.0, 10.1], "h": 1.6, "d": [-0.8211, 0, -0.5708]}, {"n": "Seramik atölyesi (+2)", "p": [3.5, 2.0, -3.3], "h": 1.6, "d": [-0.7507, 0, 0.6606]}, {"n": "Ebeveyn yatak odası (+6)", "p": [-7.6, 6.0, 9.3], "h": 1.6, "d": [0.722, 0, 0.6919]}, {"n": "Deck (iskele, +2)", "p": [-10.2, 2.0, -28.3], "h": 1.6, "d": [-0.6919, 0, -0.722]}];
+const r=new THREE.WebGLRenderer({antialias:true});r.setPixelRatio(Math.min(devicePixelRatio,2));r.setSize(innerWidth,innerHeight);r.outputColorSpace=THREE.SRGBColorSpace;r.xr.enabled=true;document.body.appendChild(r.domElement);
+const scene=new THREE.Scene();scene.background=new THREE.Color('#d9dcdf');
+scene.add(new THREE.HemisphereLight(0xffffff,0x8a8a80,1.2));const sun=new THREE.DirectionalLight(0xfff1d8,1.4);sun.position.set(-30,40,20);scene.add(sun);
+const rig=new THREE.Group();scene.add(rig);const cam=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,0.05,2000);rig.add(cam);
+let yaw=0,pitch=0,idx=0;
+function go(i){idx=(i+PTS.length)%PTS.length;const p=PTS[idx];rig.position.set(p.p[0],p.p[1],p.p[2]);yaw=Math.atan2(-p.d[0],-p.d[2]);pitch=0;
+ if(!r.xr.isPresenting)cam.position.set(0,p.h,0);rig.rotation.y=r.xr.isPresenting?yaw:0;
+ document.querySelectorAll('#pts button').forEach((b,j)=>b.classList.toggle('on',j===idx));}
+document.getElementById('pts').innerHTML=PTS.map((p,i)=>`<button data-i="${i}">${p.n.replace(/[<>&]/g,'')}</button>`).join(' ');
+document.getElementById('pts').addEventListener('click',e=>{const b=e.target.closest('button');if(b)go(+b.dataset.i)});
+try{const b=VRButton.createButton(r);b.style.position='static';b.style.transform='none';b.style.width='auto';document.getElementById('vr').appendChild(b)}catch(e){}
+const lt=document.getElementById('lt'),bar=document.querySelector('#bar i');
+new GLTFLoader().load('web/mogan_vr.glb',g=>{scene.add(g.scene);document.getElementById('load').remove();go(0)},x=>{const t=x.total||23444032;bar.style.width=(100*x.loaded/t)+'%';lt.textContent='Model yükleniyor… '+Math.round(x.loaded/1048576)+' / '+Math.round(t/1048576)+' MB'},e=>{lt.textContent='Model açılamadı: '+e.message});
+const keys={};addEventListener('keydown',e=>keys[e.key.toLowerCase()]=1);addEventListener('keyup',e=>keys[e.key.toLowerCase()]=0);
+document.querySelectorAll('#pad button').forEach(b=>{const k='pad'+b.dataset.k;b.addEventListener('pointerdown',e=>{keys[k]=1;e.preventDefault()});for(const ev of['pointerup','pointerleave','pointercancel'])b.addEventListener(ev,()=>keys[k]=0)});
+let drag=null;r.domElement.addEventListener('pointerdown',e=>drag=[e.clientX,e.clientY]);addEventListener('pointerup',()=>drag=null);
+addEventListener('pointermove',e=>{if(!drag)return;yaw-=(e.clientX-drag[0])*0.005;pitch=Math.max(-1.4,Math.min(1.4,pitch-(e.clientY-drag[1])*0.005));drag=[e.clientX,e.clientY]});
+addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();r.setSize(innerWidth,innerHeight)});
+r.xr.addEventListener('sessionstart',()=>{cam.position.set(0,0,0);rig.rotation.y=yaw});
+r.xr.addEventListener('sessionend',()=>{go(idx)});
+const clock=new THREE.Clock();let snap=0,btnPrev=false;
+r.setAnimationLoop(()=>{const dt=Math.min(clock.getDelta(),0.1);const sp=(keys.shift?4.5:1.6)*dt;let f=0,s=0,u=0;
+ if(r.xr.isPresenting){const ses=r.xr.getSession();let btn=false;
+  for(const src of ses.inputSources){const a=src.gamepad?.axes||[];const x=a[2]??a[0]??0,y=a[3]??a[1]??0;
+   if(src.handedness==='left'){f-=Math.abs(y)>.15?y:0;s+=Math.abs(x)>.15?x:0}
+   if(src.handedness==='right'){if(Math.abs(x)>.6){if(!snap){rig.rotation.y-=Math.sign(x)*Math.PI/6;snap=1}}else snap=0;if(Math.abs(y)>.6)u=-y}
+   if(src.gamepad?.buttons?.[4]?.pressed)btn=true}
+  if(btn&&!btnPrev)go(idx+1);btnPrev=btn;
+  const dir=new THREE.Vector3();cam.getWorldDirection(dir);dir.y=0;dir.normalize();const side=new THREE.Vector3(-dir.z,0,dir.x);
+  rig.position.addScaledVector(dir,f*sp).addScaledVector(side,s*sp);rig.position.y+=u*sp;
+ }else{
+  if(keys.w||keys.arrowup||keys.padf)f+=1;if(keys.s||keys.arrowdown||keys.padb)f-=1;if(keys.d||keys.arrowright||keys.padr)s+=1;if(keys.a||keys.arrowleft||keys.padl)s-=1;if(keys.e||keys.padu)u+=1;if(keys.q||keys.padd)u-=1;
+  cam.rotation.set(pitch,yaw,0,'YXZ');const dir=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),side=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));
+  rig.position.addScaledVector(dir,f*sp).addScaledVector(side,s*sp);rig.position.y+=u*sp;}
+ r.render(scene,cam)});
+</script></body></html>
